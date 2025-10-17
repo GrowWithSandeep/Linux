@@ -1,0 +1,54 @@
+The primary method to find which user ran a specific command in Linux is by checking the shell history files (for general commands) and the system audit logs (for commands run with administrative privileges).
+Here are the most effective ways to track user commands:
+________________________________________
+1. Checking Shell History (history command)
+Every user's shell (Bash, Zsh, etc.) typically records commands they run in a history file, usually located at ~/.bash_history (or similar).
+A. Check the Current User's History
+To view the commands run by the user currently logged in:
+Bash
+history
+B. Check Another User's History (Requires Root Access)
+To see what another user (e.g., badithvs) has done, you need read access to their home directory.
+Bash
+sudo cat /home/username/.bash_history
+
+Limitation	History files are easily deleted or disabled, and they only show what was run in an interactive shell, not commands run via scripts or remote execution.
+Export to Sheets
+________________________________________
+2. Using the Audit System (auditd)
+The Linux Audit System is the most reliable way to track command execution, especially for administrative actions (sudo). This requires the auditd service to be running and configured to track system calls like execve (which executes a program).
+A. Find the execve System Call
+You can search the audit logs for the actual execution of a program, and the log entry will include the UID (User ID) of the person who ran it.
+Bash
+# Search for all command executions
+sudo ausearch -c 'bash' --start today | grep 'execve'
+B. Search for Specific Commands
+To find who ran a specific command like modprobe or reboot:
+Bash
+sudo ausearch -k 'reboot' --raw # Assumes an audit rule was created for the 'reboot' key
+# OR
+sudo grep 'reboot' /var/log/audit/audit.log
+The output will contain fields like:
+•	type=SYSCALL: Confirms a system call was executed.
+•	auid=: The Audit User ID (the person who originally logged in).
+•	uid=: The Effective User ID (the user the command ran as, e.g., 0 for root).
+•	cmd=: The actual command executed.
+C. Map UID to Username
+If the output only gives a UID (User ID), use the id command to map it to a username:
+Bash
+id <UID_number>
+# Example: id 1001
+________________________________________
+3. Using System Logs (secure or auth.log)
+These logs track sessions and privileged actions, providing context around the time an administrative command was run.
+Check for sudo Commands
+When a user executes a command with sudo, it is logged in the secure (RHEL/CentOS) or auth.log (Debian/Ubuntu) file.
+Bash
+# RHEL/CentOS/Fedora
+sudo grep <command> /var/log/secure
+
+# Debian/Ubuntu
+sudo grep <command> /var/log/auth.log
+The log entry clearly shows the user who ran sudo and the exact command executed.
+Plaintext
+Oct 17 11:25:00 servername sudo: user_name : TTY=pts/0 ; PWD=/home/user_name ; USER=root
